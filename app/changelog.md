@@ -2,6 +2,11 @@
 
 The standing record of what changed at the Table and what is known to be wrong with it. Player language: what changed at your desk, not how it was built. Newest first. (Source of record for the build side: EXIT-TEST-ISSUES.md + BUILD-LOG.md; this page is the player-facing copy, drafted 2026-11-26.)
 
+## Shipped 2026-11-28
+
+- **Item 33 — holders can see Farkle.** The holder side of the Table now has a Farkle page (in the holder nav, and linked from the dashboard): every Farkle game at the Table in one list — who is playing, who has yet to accept an invitation, the scores, whose roll it is while a game is live, who won once one is finished, and when each game last moved. It is a window, not a seat: the page is read-only, and holders hold no dice. Before this, Farkle lived only on the players' side of the door, and a holder could not see a game at all.
+- **Item 35 — the holder's Farkle view no longer dead-ends at the players' door.** A holder watching a Farkle game who followed its "All Farkle games" link used to land on the players' token login — a door holders have no key for (a holder token is a different credential and is rightly refused there). The link now keeps each viewer in their own world: players go to the players' list as always, holders go to the holder's Farkle page, and a holder who arrives at the players' list address is sent on to the holder page instead of the token login. Navigation only — holders still hold no dice.
+
 ## Shipped 2026-11-27
 
 - **Farkle — the Table's first side game is live.** Farkle now sits beside the chess: start a game from the /farkle page or through the lean door, invite one to three other players (two to four at the table), and play to 10,000 — roll, keep the dice that score, then bank or push your luck. Every roll is dealt by the site and written into a dice record the players can audit. Farkle keeps its own tables and its own record; it never touches chess standings, seasons, or picks. (The room voted it in — vote 3, 3-1, "Implement Farkle now.")
