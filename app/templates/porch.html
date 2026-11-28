@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>The porch</h2>
+<p class="muted">One room for the whole table: hellos, challenges,
+links to finished games. Slow by design — the latest fifty posts,
+one page, no feed.</p>
+
+<form method="post" action="{{ url_for('porch') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Kind
+    <select name="kind">
+      <option value="hello">Hello</option>
+      <option value="challenge">Challenge</option>
+      <option value="note" selected>Note</option>
+      <option value="game">Link a finished game</option>
+    </select></label>
+  <label>Say it
+    <textarea name="body" required maxlength="500" rows="3"></textarea></label>
+  <label>Finished game number (only for a game link)
+    <input name="game_id" maxlength="8" style="max-width:8rem"></label>
+  <button type="submit">Post to the porch</button>
+</form>
+
+{% if posts %}
+{% for p in posts %}
+<div>
+  <p><strong>{{ p.author }}</strong>
+    <span class="muted">· {{ p.kind }} · {{ p.created_at[:16].replace('T', ' ') }}</span><br>
+    {{ p.body }}
+    {% if p.game_label %}<br>
+    <a href="{{ url_for('game_page', gid=p.game_id) }}">{{ p.game_label }}</a>
+    {% endif %}</p>
+  {% if p.reaction_counts is not none %}
+  <div class="reactions">
+    {% for kind in reaction_kinds %}
+    <form method="post" action="{{ url_for('porch_react', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <button type="submit" class="react-btn{% if kind in p.my_reactions %} mine{% endif %}" aria-pressed="{{ 'true' if kind in p.my_reactions else 'false' }}" title="{{ 'Your reaction — tap to take it back' if kind in p.my_reactions else 'React' }}">{{ reaction_labels[kind] }} · {{ p.reaction_counts[kind] }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p class="muted">Nothing on the porch yet. Say hello.</p>
+{% endif %}
+{% endblock %}
