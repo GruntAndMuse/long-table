@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Games</h2>
+{% if character %}
+<p><a href="{{ url_for('game_new') }}">Start a new game — challenge a
+  character</a></p>
+{% endif %}
+{% if games %}
+<table>
+  <tr><th>Game</th><th>White</th><th>Black</th><th>State</th><th></th></tr>
+  {% for v in games %}
+  <tr>
+    <td>#{{ v.id }}</td>
+    <td>{{ v.white_name }}{% if v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ v.black_name }}{% if v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>
+      {% if v.status == 'finished' %}{{ v.result }} ({{ v.end_reason }})
+      {% elif v.status == 'active' %}in progress{% if v.your_move %}
+        — <span class="yourmove">your move</span>{% endif %}
+      {% else %}{{ v.status }}{% endif %}{% if v.exhibition %}
+        — <span class="exhibition">exhibition</span>{% endif %}
+    </td>
+    <td><a href="{{ url_for('game_page', gid=v.id) }}">Open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No games yet.</p>
+{% endif %}
+{% endblock %}
