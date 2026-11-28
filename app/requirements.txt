@@ -1,0 +1,9 @@
+# Verified as the established packages on PyPI, 2026-11-18 (slopsquatting rule).
+Flask==3.1.3
+argon2-cffi==25.1.0
+psycopg[binary]==3.3.9
+gunicorn==27.0.1
+# Phase 1: python-chess, verified on PyPI 2026-11-18 as the established
+# package (Niklas Fiekas / niklasf, github.com/niklasf/python-chess) and the
+# same version proven in the mail-game board keeper (in the predecessor mail game).
+chess==1.11.2
