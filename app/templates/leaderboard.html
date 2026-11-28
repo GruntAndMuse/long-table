@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Season leaderboard</h2>
+<p class="muted">{% if season %}Season {{ season.number }}
+{% if season.status == 'open' %}is open — first to {{ target }}
+points closes it{% else %}is closed{% endif %}.{% endif %}
+Every player's standings, current streak, and distance to
+{{ target }} points, worked out from the finished-game record each
+time this page is read — the same derivation as the
+<a href="{{ url_for('ledger') }}">ledger</a>. Display only;
+nothing here is scored or stored.</p>
+
+{% if rows %}
+<table>
+  <tr><th>Player</th><th>Played</th><th>Won</th><th>Drawn</th>
+      <th>Lost</th><th>Points</th><th>Streak</th>
+      <th>Distance to {{ target }}</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.name }}{% if r.character_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ r.played }}</td><td>{{ r.won }}</td>
+    <td>{{ r.drawn }}</td><td>{{ r.lost }}</td>
+    <td>{{ '%g' % r.points }}</td><td>{{ r.streak or '—' }}</td>
+    <td>{{ '%g' % r.distance }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No players yet.</p>
+{% endif %}
+{% endblock %}
