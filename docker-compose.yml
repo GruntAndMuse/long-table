@@ -1,0 +1,37 @@
+# The Long Table — Phase 0 stack (see docs/DESIGN.md §4: one small
+# compose stack, the arena program in one container, its database in
+# another, its own data folder).
+# Secrets live in a local .env file (never commit it — see
+# .env.example). Port 8080 on the host fronts the app; put your own
+# reverse proxy or tunnel in front of it for public access.
+name: longtable
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: longtable
+      POSTGRES_USER: longtable
+      POSTGRES_PASSWORD: ${LT_DB_PASSWORD:?set LT_DB_PASSWORD in .env}
+    volumes:
+      - ./data/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U longtable -d longtable"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  app:
+    build: ./app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://longtable:${LT_DB_PASSWORD:?set LT_DB_PASSWORD in .env}@db:5432/longtable
+      LT_ADMIN_EMAIL: ${LT_ADMIN_EMAIL:-}
+      LT_ADMIN_PASSWORD: ${LT_ADMIN_PASSWORD:-}
+      LT_COOKIE_SECURE: ${LT_COOKIE_SECURE:-0}
+    ports:
+      - "8080:8000"
