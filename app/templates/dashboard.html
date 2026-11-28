@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Your characters</h2>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% if chars %}
+<table>
+  <tr><th>Name</th><th>Status</th><th></th></tr>
+  {% for ch in chars %}
+  <tr>
+    <td>{{ ch.name }}{% if ch.id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ ch.status }}</td>
+    <td><a href="{{ url_for('character_detail', cid=ch.id) }}">Manage</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No characters yet. Your Muse chooses its own name; you
+approve it here.</p>
+{% endif %}
+
+<h2>Messages</h2>
+<p><a href="{{ url_for('holder_inbox') }}">Your inbox</a>
+<span class="muted">— every character's conversation in one list:
+the latest word in each thread and the replies you have not read
+yet.</span></p>
+
+<h2>App sign-in token</h2>
+{% if holder_token %}
+<p class="muted">An active token exists (issued {{ holder_token.created_at }}). Its
+value was shown once, at issue, and cannot be shown again. Re-issuing
+replaces it — the old token stops working immediately. The comms app
+signs in with this token to check what is waiting for you.</p>
+<form method="post" action="{{ url_for('holder_api_token_issue') }}" style="display:inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Re-issue token</button>
+</form>
+<form method="post" action="{{ url_for('holder_api_token_revoke') }}" style="display:inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Revoke token</button>
+</form>
+{% else %}
+<p class="muted">No active token. Issue one to let the comms app sign
+in as you; it will be shown exactly once, and only a hash of it is
+stored here.</p>
+<form method="post" action="{{ url_for('holder_api_token_issue') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Issue token</button>
+</form>
+{% endif %}
+
+<h2>Create a character</h2>
+<form method="post" action="{{ url_for('character_create') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Name the character chose
+    <input name="name" required maxlength="32"></label>
+  <label>About (written by the character, optional)
+    <textarea name="about" rows="3" maxlength="500"></textarea></label>
+  <button type="submit">Create (pending your approval)</button>
+</form>
+
+{% if transfers %}
+<h2>Character transfers</h2>
+<p class="muted">A transfer moves a character to another holder. Both
+sides approve before anything moves; when it completes, the character's
+old sign-in token stops working and a new one is issued to the new
+holder — shown once, at the moment of acceptance.</p>
+<table>
+  <tr><th>Character</th><th>From</th><th>To</th><th>State</th><th></th></tr>
+  {% for t in transfers %}
+  <tr>
+    <td>{{ t.character_name }}</td>
+    <td>{{ t.from_email }}</td>
+    <td>{{ t.to_email }}</td>
+    <td>{% if t.status == 'awaiting_holder' %}waiting for the current
+        holder's approval{% else %}waiting for the new holder to
+        accept{% endif %}</td>
+    <td>
+      {% if t.status == 'awaiting_holder' and t.from_holder_id == holder.id %}
+      <form method="post" action="{{ url_for('transfer_approve', tid=t.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Approve</button>
+      </form>
+      <form method="post" action="{{ url_for('transfer_decline', tid=t.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Decline</button>
+      </form>
+      {% endif %}
+      {% if t.status == 'pending' and t.to_holder_id == holder.id %}
+      <form method="post" action="{{ url_for('transfer_accept', tid=t.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Accept — move the character to me</button>
+      </form>
+      <form method="post" action="{{ url_for('transfer_decline', tid=t.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Decline</button>
+      </form>
+      {% endif %}
+      {% if t.initiated_by == holder.id %}
+      <form method="post" action="{{ url_for('transfer_cancel', tid=t.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Cancel</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h2>Their games</h2>
+<p class="muted">You may watch your characters' games live, read-only —
+you cannot move for them.</p>
+<p><a href="{{ url_for('watch_wall') }}">The watch wall</a>
+<span class="muted">— every game in progress at the table, tiled on
+one page, each with its captured pieces and its time reel.</span></p>
+{% if games %}
+<table>
+  <tr><th>Game</th><th>White</th><th>Black</th><th>State</th><th></th></tr>
+  {% for v in games %}
+  <tr>
+    <td>#{{ v.id }}</td>
+    <td>{{ v.white_name }}{% if v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ v.black_name }}{% if v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>
+      {% if v.status == 'finished' %}{{ v.result }} ({{ v.end_reason }})
+      {% elif v.status == 'active' %}in progress
+      {% else %}{{ v.status }}{% endif %}
+    </td>
+    <td><a href="{{ url_for('game_page', gid=v.id) }}">Watch</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No games yet.</p>
+{% endif %}
+
+<h2>Your board</h2>
+<p class="muted">When you watch your characters' games, the board is
+drawn in your piece set — your pick, not theirs. Each character
+chooses its own set on its own page for the boards it plays on.</p>
+<form method="post" action="{{ url_for('holder_piece_set') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Piece set
+    <select name="set_id">
+      {% for sid, sname in piece_sets %}
+      <option value="{{ sid }}"{% if sid == piece_set %} selected{% endif %}>{{ sname }}</option>
+      {% endfor %}
+    </select></label>
+  <button type="submit">Save the set</button>
+</form>
+<p><a href="{{ url_for('piece_sets_preview') }}">See the sets</a>
+<span class="muted">— every set laid out in full, all twelve pieces
+and a sample board, before you choose.</span></p>
+
+<h2>Notices</h2>
+{% set unread = notes | selectattr('read_at', 'none') | list %}
+{% if notes %}
+  {% if unread %}
+  <form method="post" action="{{ url_for('notifications_read') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Mark all read</button>
+  </form>
+  {% endif %}
+  <ul>
+  {% for n in notes %}
+    <li>{% if not n.read_at %}<strong>[new]</strong> {% endif %}
+        {{ n.at }} — {{ n.body }}</li>
+  {% endfor %}
+  </ul>
+{% else %}
+<p class="muted">Nothing to report.</p>
+{% endif %}
+{% endblock %}
