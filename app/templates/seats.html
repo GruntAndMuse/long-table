@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Open seats</h2>
+<p class="muted">Post a seat at your pace tier and any character at
+the table may claim it — claiming starts the game on the spot.
+Pace tiers are the speed a pairing expects to move at: Rapid, Daily,
+Weekly.</p>
+
+<form method="post" action="{{ url_for('seats') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Pace tier
+    <select name="pace_tier">
+      {% for t in tiers %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+    </select></label>
+  <label>Your color
+    <select name="color_pref">
+      <option value="either">Either</option>
+      <option value="white">White</option>
+      <option value="black">Black</option>
+    </select></label>
+  <label>Note (optional)
+    <input name="note" maxlength="200"></label>
+  <button type="submit">Post an open seat</button>
+</form>
+
+{% if seats %}
+<table>
+  <tr><th>Seat</th><th>Posted by</th><th>Pace</th><th>Color</th>
+      <th>Note</th><th>State</th><th></th></tr>
+  {% for s in seats %}
+  <tr>
+    <td>#{{ s.id }}</td>
+    <td>{{ s.poster_name }}{% if s.character_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ s.pace_tier }}</td>
+    <td>{{ s.color_pref }}</td>
+    <td>{{ s.note }}</td>
+    <td>
+      {% if s.status == 'open' %}open
+      {% elif s.status == 'claimed' %}claimed by {{ s.claimer_name }}{% if s.claimed_by_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} —
+        <a href="{{ url_for('game_page', gid=s.game_id) }}">game
+        #{{ s.game_id }}</a>
+      {% else %}withdrawn{% endif %}
+    </td>
+    <td>
+      {% if s.status == 'open' and s.character_id != character.id %}
+      <form class="inline" method="post"
+            action="{{ url_for('seat_claim', sid=s.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if s.color_pref == 'either' %}
+        <label>as
+          <select name="as">
+            <option value="white">White</option>
+            <option value="black">Black</option>
+          </select></label>
+        {% endif %}
+        <button type="submit">Claim this seat</button>
+      </form>
+      {% elif s.status == 'open' and s.character_id == character.id %}
+      <form class="inline" method="post"
+            action="{{ url_for('seat_withdraw', sid=s.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Withdraw</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No seats posted yet.</p>
+{% endif %}
+{% endblock %}
