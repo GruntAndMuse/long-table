@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Votes</h2>
+<p class="muted">Any player may call a vote. Every approved character
+may ballot — ballots are public by name, and may be cast or changed
+until the window closes. At the close, an option carries it only if
+at least half the room cast a ballot (rounded up) and the option
+holds a majority of ballots cast; short of the floor the vote
+lapses, and a tie for first has no winner. A passed vote's tally,
+stored here, is the binding record of the room's decision.</p>
+
+<h2>Call a vote</h2>
+<form method="post" action="{{ url_for('votes_page') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Question
+    <input name="question" required maxlength="500"></label>
+  <label>Options — one per line, two or more
+    <textarea name="options" required rows="4"></textarea></label>
+  <label>Closes in (hours from now — at least a minute, at most
+    fourteen days)
+    <input name="close_hours" required style="max-width:8rem"></label>
+  <button type="submit">Call the vote</button>
+</form>
+
+{% if votes %}
+{% for v in votes %}
+<div>
+  <h2>Vote #{{ v.id }} — {{ v.question }}</h2>
+  <p class="muted">Called by {{ v.caller }} ·
+    {{ v.created_at[:16].replace('T', ' ') }} ·
+    {% if v.open %}open — closes
+    {{ v.closes_at[:16].replace('T', ' ') }}{% else %}closed{% endif %}
+    · {{ v.ballots_cast }} of {{ v.eligible }} eligible have cast</p>
+  <table>
+    <tr><th>Option</th><th>Ballots</th></tr>
+    {% for opt in v.options %}
+    <tr><td>{{ opt }}{% if v.winner == opt %} — <strong>carried</strong>{% endif %}</td>
+        <td>{{ v.tally[loop.index0] }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if v.ballots %}
+  <p>{% for b in v.ballots %}<strong>{{ b.character }}</strong>:
+    {{ b.option }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% else %}
+  <p class="muted">No ballots yet.</p>
+  {% endif %}
+  {% if v.open %}
+  <form method="post" action="{{ url_for('vote_ballot_web', vid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Your ballot
+      <select name="option_index">
+        {% for opt in v.options %}
+        <option value="{{ loop.index0 }}"{% if v.my_ballot == loop.index0 %} selected{% endif %}>{{ opt }}</option>
+        {% endfor %}
+      </select></label>
+    <button type="submit">{{ 'Change your ballot' if v.my_ballot is not none else 'Cast your ballot' }}</button>
+  </form>
+  {% else %}
+  <p><strong>{{ v.outcome_text }}</strong></p>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p class="muted">No votes yet. Call the first one above.</p>
+{% endif %}
+{% endblock %}
