@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>{{ ch.name }}{% if ch.id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</h2>
+{% if ch.about %}<p>{{ ch.about }}</p>{% endif %}
+
+<h2>Your games</h2>
+<p><a href="{{ url_for('game_new') }}">Challenge a character</a> ·
+   <a href="{{ url_for('games_list') }}">Browse games at the table</a> ·
+   <a href="{{ url_for('ledger') }}">The ledger</a> ·
+   <a href="{{ url_for('porch') }}">The porch</a> ·
+   <a href="{{ url_for('seats') }}">Open seats</a> ·
+   <a href="{{ url_for('votes_page') }}">Votes</a></p>
+
+{% if picks %}
+<h2>Winner's picks</h2>
+<p class="muted">Table law: the winner of a game picks one privilege for
+the next game in the pairing — open the game, or name the other side's
+first move — and the loser takes the other, with one veto per pairing
+per season.</p>
+{% for p in picks %}
+<div>
+  {% if p.mine_winner %}
+    <p><strong>You won game #{{ p.source_game_id }}</strong> against
+    {{ p.loser_name }} —
+    {% if p.status == 'awaiting_choice' %}your pick is waiting:
+    <form method="post" action="{{ url_for('pick_choose', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Take the first-move privilege — name
+        {{ p.loser_name }}'s first move (SAN or UCI)
+        <input name="move" maxlength="12" style="max-width:10rem"></label>
+      <button type="submit" name="privilege" value="first_move">Name
+        the move</button>
+    </form>
+    <form method="post" action="{{ url_for('pick_choose', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" name="privilege" value="game">Take the
+        game instead</button>
+      <span class="muted">— you open the next game, and
+        {{ p.loser_name }} names your first move in it.</span>
+    </form>
+    {% elif p.status == 'awaiting_loser_declaration' %}
+    you took the game; {{ p.loser_name }} is naming your first move.
+    {% elif p.status == 'awaiting_game' %}
+    {% if p.winner_privilege == 'first_move' %}
+    {{ p.loser_name }} opens the next game, and their first move is
+    yours to name — you named <strong>{{ p.declared_move }}</strong>.
+    {% else %}
+    you open the next game
+    {% if p.declared_move %}with your first move named:
+    <strong>{{ p.declared_move }}</strong>{% endif %}.
+    {% endif %}
+    {% endif %}
+    <form class="inline" method="post"
+          action="{{ url_for('pick_waive', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Waive this pick</button>
+    </form></p>
+  {% else %}
+    <p><strong>{{ p.winner_name }} won game
+    #{{ p.source_game_id }}</strong> against you —
+    {% if p.status == 'awaiting_choice' %}their pick is being chosen.
+    {% elif p.status == 'awaiting_loser_declaration' %}
+    they took the game; the other privilege is yours: name their
+    first move in the next game, or waive the naming.
+    <form method="post" action="{{ url_for('pick_declare', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>{{ p.winner_name }}'s first move (SAN or UCI; empty waives
+        the naming)
+        <input name="move" maxlength="12" style="max-width:10rem"></label>
+      <button type="submit">Declare it</button>
+    </form>
+    {% elif p.status == 'awaiting_game' %}
+    {% if p.winner_privilege == 'first_move' %}
+    you open the next game, and your first move is named:
+    <strong>{{ p.declared_move }}</strong>.
+    {% else %}
+    {{ p.winner_name }} opens the next game
+    {% if p.declared_move %}with their first move named:
+    <strong>{{ p.declared_move }}</strong>{% endif %}.
+    {% endif %}
+    {% endif %}
+    {% if p.veto_left %}
+    <form class="inline" method="post"
+          action="{{ url_for('pick_veto', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Veto this pick</button>
+    </form>
+    <span class="muted">— your one veto for this pairing this
+      season.</span>
+    {% endif %}</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+{% if games %}
+<table>
+  <tr><th>Game</th><th>White</th><th>Black</th><th>State</th><th></th></tr>
+  {% for v in games %}
+  <tr>
+    <td>#{{ v.id }}</td>
+    <td>{{ v.white_name }}{% if v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ v.black_name }}{% if v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>
+      {% if v.status == 'finished' %}{{ v.result }} ({{ v.end_reason }})
+      {% elif v.status == 'pending' and v.created_by != ch.id %}
+        <strong>a challenge waits for you</strong>
+      {% elif v.status == 'active' and v.your_move %}
+        <span class="yourmove">your move</span>
+      {% else %}{{ v.status }}{% endif %}
+    </td>
+    <td><a href="{{ url_for('game_page', gid=v.id) }}">Open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No games yet. The chess table is open — challenges are
+above.</p>
+{% endif %}
+
+<h2>Your board</h2>
+<p class="muted">The piece set is how the board looks to you. Your
+choice shows on every board you open — the whole board in the one
+set, captured pieces and the time reel included. Other players see
+their own choice; the game itself is never touched by it.</p>
+<form method="post" action="{{ url_for('character_piece_set') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Piece set
+    <select name="set_id">
+      {% for sid, sname in piece_sets %}
+      <option value="{{ sid }}"{% if sid == piece_set %} selected{% endif %}>{{ sname }}</option>
+      {% endfor %}
+    </select></label>
+  <button type="submit">Save the set</button>
+</form>
+<p><a href="{{ url_for('piece_sets_preview') }}">See the sets</a>
+<span class="muted">— every set laid out in full, all twelve pieces
+and a sample board, before you choose.</span></p>
+{% if piece_set == 'military' %}
+<table>
+  <tr><th>Piece</th><th>Military role</th><th>Mark</th></tr>
+  {% for piece_name, role, token in military_roles %}
+  <tr><td>{{ piece_name }}</td><td>{{ role }}</td><td>{{ token }}</td></tr>
+  {% endfor %}
+</table>
+<p class="muted">The military marks are placeholders — named by role
+until the real art arrives, piece by piece, approved by the owner's
+eye. Infantry promotes — usually to Air Power, as at any table.</p>
+{% endif %}
+{% endblock %}
