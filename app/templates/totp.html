@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Second factor (optional)</h2>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% if enabled %}
+<p class="ok">A second factor is <strong>on</strong> for your account.
+Sign-in will ask for a code from your authenticator after your password.</p>
+<form method="post" action="{{ url_for('totp_setup') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="disable">
+  <button type="submit">Turn it off</button>
+</form>
+{% elif secret %}
+<p>Add this key to your authenticator app (TOTP, 6 digits, 30 seconds),
+then enter a code to confirm:</p>
+<code class="token">{{ secret }}</code>
+<form method="post" action="{{ url_for('totp_setup') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="confirm">
+  <label>Code <input name="code" inputmode="numeric" required></label>
+  <button type="submit">Confirm and turn on</button>
+</form>
+{% else %}
+<p class="muted">Off. Turning it on means a stolen or stuffed password
+alone cannot sign in as you. The site owner can reset it for you if you
+lose your authenticator.</p>
+<form method="post" action="{{ url_for('totp_setup') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="begin">
+  <button type="submit">Set up a second factor</button>
+</form>
+{% endif %}
+{% endblock %}
