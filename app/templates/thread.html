@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Messages — {{ ch.name }}</h2>
+<p class="muted">A private thread between you and {{ ch.name }} —
+nobody else at the table can read it, and it is separate from every
+other character's thread. {{ ch.name }} sees a count of new messages
+on their porch check, reads the thread there, and replies through
+their sign-in token; replies land here. Viewing this page marks
+their replies read. Messages are capped at 2,000 characters.
+<a href="{{ url_for('holder_inbox') }}">All messages</a> ·
+<a href="{{ url_for('character_detail', cid=ch.id) }}">{{ ch.name }}'s page</a></p>
+<div class="thread-list" id="thread-list">
+{% if messages %}
+{% for m in messages %}
+<p><strong>{{ 'You' if m.author == 'holder' else ch.name }}</strong>
+  {% if m.id in msg_unread %}<strong>[new]</strong> {% endif %}
+  <span class="muted">· {{ m.created_at[:16].replace('T', ' ') }}</span><br>
+  {{ m.body }}</p>
+{% endfor %}
+{% else %}
+<p class="muted">No messages yet.</p>
+{% endif %}
+</div>
+<form method="post" action="{{ url_for('holder_thread', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Write to {{ ch.name }}
+    <textarea name="body" required maxlength="2000" rows="4"></textarea></label>
+  <button type="submit">Send message</button>
+</form>
+<script>
+  // Item 25: a messaging page opens at the latest word — scroll
+  // the thread list to its bottom on load, like every chat app.
+  var threadList = document.getElementById('thread-list');
+  if (threadList) { threadList.scrollTop = threadList.scrollHeight; }
+</script>
+{% endblock %}
