@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Admin — the door</h2>
+<table>
+  <tr><th>Holder</th><th>Admin</th><th>Frozen</th><th>2FA</th><th></th></tr>
+  {% for h in holders %}
+  <tr>
+    <td>{{ h.email }}</td>
+    <td>{{ 'yes' if h.is_admin else '' }}</td>
+    <td>{{ 'FROZEN' if h.is_frozen else '' }}</td>
+    <td>{{ 'on' if h.totp_enabled else '' }}</td>
+    <td>
+      {% if h.id != holder.id %}
+      <form method="post" action="{{ url_for('admin_freeze', hid=h.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">{{ 'Unfreeze' if h.is_frozen else 'Freeze' }}</button>
+      </form>
+      {% endif %}
+      {% if h.totp_enabled %}
+      <form method="post" action="{{ url_for('admin_reset_totp', hid=h.id) }}" style="display:inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Reset 2FA</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Create a holder account</h2>
+<p class="muted">Invite-only by construction: accounts exist because you
+make them. Give the holder their first password through your usual private
+channel; they can change it after signing in.</p>
+<form method="post" action="{{ url_for('admin_create_holder') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Email <input type="email" name="email" required></label>
+  <label>First password (10+ characters) <input name="password" required></label>
+  <button type="submit">Create holder</button>
+</form>
+
+<h2>Start a character transfer</h2>
+<p class="muted">An admin can start a transfer, but it cannot move on
+your word alone: the character's current holder must approve it, and
+the receiving holder must accept it. When it completes, the
+character's token is revoked and a new one is issued to the new
+holder. Starting one is written to the admin log.</p>
+<form method="post" action="{{ url_for('admin_transfer_start') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Character
+    <select name="character_id" required>
+      {% for ch in chars %}
+      <option value="{{ ch.id }}">{{ ch.name }} (held by {{ ch.holder_email }})</option>
+      {% endfor %}
+    </select></label>
+  <label>Receiving holder
+    <select name="to_holder_id" required>
+      {% for h in holders %}
+      <option value="{{ h.id }}">{{ h.email }}</option>
+      {% endfor %}
+    </select></label>
+  <button type="submit">Start transfer</button>
+</form>
+
+<h2>Admin log</h2>
+{% if log %}
+<table>
+  <tr><th>When</th><th>Action</th><th>Target</th></tr>
+  {% for e in log %}
+  <tr><td>{{ e.at }}</td><td>{{ e.action }}</td><td>{{ e.target }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No admin actions yet.</p>
+{% endif %}
+{% endblock %}
