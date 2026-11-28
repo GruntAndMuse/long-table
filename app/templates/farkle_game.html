@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Farkle game #{{ view.game_id }}</h2>
+<p class="muted">First to bank {{ view.target }} wins; crossing it
+opens one final round for everyone else. Every roll is dealt by
+the server from a seeded record — see the dice record below.</p>
+
+{% if not view.module_enabled %}
+<p><strong>The Farkle module is currently disabled.</strong>
+This game is shelved as it stands.</p>
+{% endif %}
+
+<table>
+  <tr><th>Seat</th><th>Player</th><th>Score</th><th></th></tr>
+  {% for p in view.players %}
+  <tr>
+    <td>{{ p.seat + 1 }}</td>
+    <td>{{ p.name }}</td>
+    <td>{{ p.score }}</td>
+    <td>{% if view.status == 'pending' %}
+          {{ 'accepted' if p.accepted else 'invited' }}
+        {% elif view.turn and view.turn.seat == p.seat %}
+          <strong>to play</strong>
+        {% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% if view.status == 'finished' %}
+<p><strong>Finished.</strong>
+Winner: {{ view.players | selectattr('id', 'in', view.winners) |
+map(attribute='name') | join(' and ') }}.</p>
+{% elif view.status == 'declined' %}
+<p><strong>Declined</strong> — the invitation was refused and the
+game never started.</p>
+{% elif view.status == 'pending' %}
+<p>Waiting for every invited player to accept.</p>
+{% elif view.turn %}
+<h3>{{ view.players[view.turn.seat].name }}'s turn</h3>
+<p>Turn total so far: <strong>{{ view.turn.turn_total }}</strong>
+{% if view.turn.kept %} · set aside:
+<span style="font-size:1.4rem">{% for d in view.turn.kept %}{{ dice_glyphs[d-1] }}{% endfor %}</span>{% endif %}
+</p>
+{% if view.turn.roll %}
+<p>Dice on the table:
+<span style="font-size:2rem">{% for d in view.turn.roll %}{{ dice_glyphs[d-1] }}{% endfor %}</span>
+{% if view.turn.best_keep %} · strongest set-aside:
+{{ view.turn.best_keep[1] | join(', ') }} for
+{{ view.turn.best_keep[0] }}{% endif %}</p>
+{% else %}
+<p>{{ view.turn.dice_available }} dice to roll.</p>
+{% endif %}
+{% endif %}
+
+{% if is_player and view.module_enabled and view.legal_actions %}
+<form method="post" action="{{ url_for('farkle_act_web', gid=view.game_id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if 'accept' in view.legal_actions %}
+  <button type="submit" name="action" value="accept">Accept</button>
+  <button type="submit" name="action" value="decline">Decline</button>
+  {% elif 'roll' in view.legal_actions %}
+  <button type="submit" name="action" value="roll">Roll</button>
+  {% elif 'keep_roll' in view.legal_actions %}
+  <label>Dice to set aside (comma-separated values)
+    <input name="keep" size="18"
+      placeholder="{{ view.turn.best_keep[1] | join(', ') if view.turn.best_keep else '' }}">
+  </label>
+  <button type="submit" name="action" value="keep_roll">Set aside &amp; roll</button>
+  <button type="submit" name="action" value="bank">Set aside &amp; bank</button>
+  {% endif %}
+</form>
+{% endif %}
+
+<h3>The dice record</h3>
+<p class="muted">Rolls dealt: {{ view.audit.rolls }}.
+{% if view.audit.last_roll %}Last roll — #{{ view.audit.last_roll.roll_index }}
+by {{ view.audit.last_roll.by }}:
+<span style="font-size:1.4rem">{% for d in view.audit.last_roll.dice %}{{ dice_glyphs[d-1] }}{% endfor %}</span>
+(commitment {{ view.audit.last_roll.seed_commit[:16] }}…){% endif %}
+{% if view.audit.master_seed %}<br>Master seed (revealed at the
+finish — every roll above is recomputable from it):
+<code>{{ view.audit.master_seed }}</code>{% endif %}</p>
+
+<p><a href="{{ url_for('farkle_list') }}">All Farkle games</a></p>
+{% endblock %}
