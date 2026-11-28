@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>The watch wall</h2>
+<p class="muted">Every game in progress at the table, tiled on one
+page and drawn in your piece set. Each tile carries its captured
+pieces and its own time reel — scrub a tile back to read how its game
+unfolded; a tile you are reading is never yanked by the refresh: it
+holds its place and tells you new moves are waiting, and sliding it
+back to the end returns it to live. Finished games live on the
+<a href="{{ url_for('games_list') }}">games page</a> and the
+<a href="{{ url_for('ledger') }}">ledger</a>.</p>
+<p class="reel-hint" id="wall-changed" hidden>The wall itself has
+changed — a game has started or finished. Slide any scrubbed tile to
+its end for the fresh wall.</p>
+
+{% if tiles %}
+<div class="wall">
+{% for t in tiles %}
+<section class="wall-tile" data-gid="{{ t.v.id }}" data-sig="{{ t.sig }}">
+  <h3><a href="{{ url_for('game_page', gid=t.v.id) }}">Game
+    #{{ t.v.id }}</a> — {{ t.v.white_name }}{% if t.v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} (White) vs {{ t.v.black_name }}{% if t.v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} (Black)</h3>
+  {% if t.v.status == 'active' %}
+  <p class="wall-status">In progress — <strong>{{ t.to_move_name }}</strong>
+    to move, move {{ (t.v.moves|length // 2) + 1 }}.
+    {% if t.v.board.is_check() %}Check.{% endif %}</p>
+  {% else %}
+  <p class="wall-status">Shelved — the game rests, it is not
+    forfeited.</p>
+  {% endif %}
+  <p class="muted wall-sub">{% if t.last_label %}Last move:
+    {{ t.last_label }}{% else %}No moves yet{% endif %}{% if t.pace_tier %}
+    · Pace: {{ t.pace_tier }}{% endif %}</p>
+  <table class="board wall-board">
+    {% for row in t.grid %}
+    <tr>
+      <td class="coord">{{ row.rank }}</td>
+      {% for sq in row.squares %}
+      <td class="{{ 'dark' if sq.dark else 'light' }}{% if sq.hl %} {{ sq.hl }}{% endif %}" title="{{ sq.coord }}">{% if sq.glyph %}<span class="{{ 'pcw' if sq.white else 'pcb' }}{% if sq.token %} mil{% endif %}">{{ sq.glyph }}</span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    <tr>
+      <td class="coord"></td>
+      {% for f in t.files %}<td class="coord">{{ f }}</td>{% endfor %}
+    </tr>
+  </table>
+  <div class="captures">
+    <div class="cap-cell">
+      <span class="cap-name">{{ t.v.white_name }} has taken</span>
+      <span class="cap-stack wall-taken-by-white">{{ t.v.taken_by_white|join(' ') }}</span>
+    </div>
+    <div class="cap-cell">
+      <span class="cap-name">{{ t.v.black_name }} has taken</span>
+      <span class="cap-stack wall-taken-by-black">{{ t.v.taken_by_black|join(' ') }}</span>
+    </div>
+    <p class="cap-net wall-material-net">{{ t.v.material_net }}</p>
+  </div>
+  {% if t.v.moves %}
+  <div class="reel">
+    <button type="button" class="wall-step-back" aria-label="Step back">&#8249;</button>
+    <input type="range" class="wall-scrub" min="0" max="{{ t.v.moves|length }}" value="{{ t.v.moves|length }}" step="1" aria-label="Step through the game">
+    <button type="button" class="wall-step-fwd" aria-label="Step forward">&#8250;</button>
+    <span class="reel-read wall-reel-read"></span>
+    <span class="reel-hint wall-reel-hint" hidden>New moves — slide to the end for live.</span>
+  </div>
+  <script type="application/json" class="wall-snaps">{{ t.v.snapshots_json|safe }}</script>
+  <script type="application/json" class="wall-checks">{{ t.v.checks_json|safe }}</script>
+  {% endif %}
+</section>
+{% endfor %}
+</div>
+<script type="application/json" id="wall-glyphmap">{{ glyph_map_json|safe }}</script>
+<script>
+(function () {
+  // The watch wall (exit-test item 6, amended): the game page's time
+  // reel, per tile. Scrubbing is purely local to a tile — its board
+  // re-renders from that game's server-replayed snapshots, its stacks
+  // and net ride pre-rendered in the same payload (the one glyph
+  // path). The wall polls itself every 20 s: a tile nobody is reading
+  // is refreshed in place; a tile scrubbed back is NEVER yanked — it
+  // lights its hint and holds, and sliding it to the end reloads into
+  // the fresh wall. If the wall's very membership changes (a game
+  // started or finished) while a tile is scrubbed, the page-level
+  // hint lights instead of a reload.
+  var GL = JSON.parse(document.getElementById('wall-glyphmap').textContent);
+  var TOKEN_SET = {{ 'true' if token_set else 'false' }};
+  var tiles = {};
+
+  function wireTile(section) {
+    var gid = section.getAttribute('data-gid');
+    var st = { section: section, snaps: null, last: 0,
+               scrubbed: false, stale: false };
+    var snapEl = section.querySelector('.wall-snaps');
+    if (snapEl) {
+      st.snaps = JSON.parse(snapEl.textContent);
+      // Item 15: per-ply check state for this tile, index-aligned
+      // with its snapshots — scrubbing a tile shows that position's
+      // own king/checker marks, exactly as the game page does.
+      var chkEl = section.querySelector('.wall-checks');
+      st.checks = chkEl ? JSON.parse(chkEl.textContent) : [];
+      st.last = st.snaps.length - 1;
+      st.slider = section.querySelector('.wall-scrub');
+      st.read = section.querySelector('.wall-reel-read');
+      st.hint = section.querySelector('.wall-reel-hint');
+      st.cells = {};
+      section.querySelectorAll('table.board td[title]').forEach(
+        function (td) { st.cells[td.getAttribute('title')] = td; });
+      st.slider.addEventListener('input', function () {
+        go(st, parseInt(st.slider.value, 10));
+      });
+      section.querySelector('.wall-step-back').addEventListener(
+        'click', function () { go(st, parseInt(st.slider.value, 10) - 1); });
+      section.querySelector('.wall-step-fwd').addEventListener(
+        'click', function () { go(st, parseInt(st.slider.value, 10) + 1); });
+      show(st, st.last);
+    }
+    tiles[gid] = st;
+    return st;
+  }
+
+  function drawBoard(st, fen) {
+    var rows = fen.split(' ')[0].split('/');
+    for (var r = 0; r < 8; r++) {
+      var f = 0, rank = 8 - r;
+      for (var i = 0; i < rows[r].length; i++) {
+        var ch = rows[r][i];
+        if (/\d/.test(ch)) {
+          for (var e = 0; e < parseInt(ch, 10); e++) {
+            st.cells['abcdefgh'[f] + rank].textContent = '';
+            f++;
+          }
+        } else {
+          var white = (ch === ch.toUpperCase());
+          st.cells['abcdefgh'[f] + rank].innerHTML =
+            '<span class="' + (white ? 'pcw' : 'pcb')
+            + (TOKEN_SET ? ' mil' : '') + '">'
+            + (GL[ch] || '') + '</span>';
+          f++;
+        }
+      }
+    }
+  }
+
+  function applyMarks(st, m) {
+    Object.keys(st.cells).forEach(function (coord) {
+      var td = st.cells[coord];
+      td.classList.remove('sq-check', 'sq-mate', 'sq-checker',
+                          'sq-mate-checker');
+      if (!m || !m.check) return;
+      if (coord === m.king) {
+        td.classList.add(m.checkmate ? 'sq-mate' : 'sq-check');
+      } else if (m.attackers.indexOf(coord) !== -1) {
+        td.classList.add('sq-checker');
+        if (m.checkmate) td.classList.add('sq-mate-checker');
+      }
+    });
+  }
+
+  function show(st, i) {
+    var s = st.snaps[i];
+    drawBoard(st, s.fen);
+    applyMarks(st, st.checks[i]);
+    st.section.querySelector('.wall-taken-by-white').textContent =
+      TOKEN_SET ? s.taken_by_white
+                : s.taken_by_white.split('').join(' ');
+    st.section.querySelector('.wall-taken-by-black').textContent =
+      TOKEN_SET ? s.taken_by_black
+                : s.taken_by_black.split('').join(' ');
+    st.section.querySelector('.wall-material-net').textContent = s.net;
+    st.read.textContent = (i === st.last ? 'LIVE · ' : '') + s.label
+      + (i === st.last ? '' : ' · scrubbed back');
+    st.scrubbed = i < st.last;
+  }
+
+  function go(st, i) {
+    i = Math.max(0, Math.min(st.last, i));
+    st.slider.value = i;
+    if (i === st.last && st.stale) {
+      window.location.reload();  // fresh data waits at the live end
+      return;
+    }
+    if (i === st.last) st.hint.hidden = true;
+    show(st, i);
+  }
+
+  document.querySelectorAll('.wall-tile').forEach(wireTile);
+
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch(window.location.href, { credentials: 'same-origin' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var fresh = {};
+        doc.querySelectorAll('.wall-tile').forEach(function (sec) {
+          fresh[sec.getAttribute('data-gid')] = sec;
+        });
+        var membershipChanged = false;
+        Object.keys(fresh).forEach(function (gid) {
+          if (!tiles[gid]) membershipChanged = true;
+        });
+        Object.keys(tiles).forEach(function (gid) {
+          var st = tiles[gid];
+          var sec = fresh[gid];
+          if (!sec) { membershipChanged = true; return; }
+          if (sec.getAttribute('data-sig')
+              === st.section.getAttribute('data-sig')) return;
+          if (st.scrubbed) {
+            st.stale = true;
+            if (st.hint) st.hint.hidden = false;
+          } else {
+            st.section.innerHTML = sec.innerHTML;
+            st.section.setAttribute('data-sig',
+                                     sec.getAttribute('data-sig'));
+            wireTile(st.section);
+          }
+        });
+        if (membershipChanged) {
+          var anyScrubbed = Object.keys(tiles).some(function (gid) {
+            return tiles[gid].scrubbed;
+          });
+          if (anyScrubbed) {
+            Object.keys(tiles).forEach(function (gid) {
+              if (tiles[gid].scrubbed) tiles[gid].stale = true;
+            });
+            document.getElementById('wall-changed').hidden = false;
+          } else {
+            window.location.reload();
+          }
+        }
+      })
+      .catch(function () { /* a failed poll is retried next cycle */ });
+  }, 20000);
+})();
+</script>
+{% else %}
+<p class="muted">No games in progress right now — the wall fills as
+games begin.</p>
+{% endif %}
+{% endblock %}
