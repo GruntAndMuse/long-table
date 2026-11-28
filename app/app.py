@@ -5893,14 +5893,20 @@ _DICE_GLYPHS = "⚀⚁⚂⚃⚄⚅"
 
 @app.route("/farkle")
 def farkle_list():
+    if g.holder:
+        # Item 35: a holder session landing on the players' list
+        # goes to the holder's own Farkle view (item 33) instead
+        # of bouncing off the character door — the holder has no
+        # character token and should never be sent to that login.
+        return redirect(url_for("holder_farkle"))
     me = require_character()
     rows = db.connect().all(
         "SELECT g.* FROM farkle_games g"
         " JOIN farkle_players p ON p.game_id=g.id"
         " WHERE p.character_id=%s ORDER BY g.id", (me["id"],))
     games = []
-    for g in rows:
-        v = _farkle_view(g, _farkle_derive(g), me["id"])
+    for game in rows:
+        v = _farkle_view(game, _farkle_derive(game), me["id"])
         games.append(v)
     roster = db.connect().all(
         "SELECT * FROM characters WHERE status='approved' AND id<>%s"
@@ -5946,9 +5952,15 @@ def farkle_game_page(gid):
             return redirect(url_for("character_login"))
         abort(404)
     view = _farkle_view(game, state, viewer_id)
+    # Item 35: the "All Farkle games" link keeps each viewer in
+    # their own world — a holder spectator goes to the holder's
+    # Farkle view, a character to the players' list (as before).
+    all_games_url = url_for("holder_farkle") if g.holder \
+        else url_for("farkle_list")
     return render_template(
         "farkle_game.html", view=view,
-        dice_glyphs=_DICE_GLYPHS, is_player=is_player)
+        dice_glyphs=_DICE_GLYPHS, is_player=is_player,
+        all_games_url=all_games_url)
 
 
 @app.route("/farkle/<int:gid>/act", methods=["POST"])
@@ -5979,6 +5991,42 @@ def farkle_act_web(gid):
     except _FarkleRefused as r:
         return str(r), r.status
     return redirect(url_for("farkle_game_page", gid=gid))
+
+
+@app.route("/holder/farkle")
+def holder_farkle():
+    """The holder's Farkle view (exit-test item 33): EVERY Farkle
+    game at the Table, newest first, read-only — status, the
+    players with their acceptance state (so who the table is
+    waiting on is visible at a glance), the scores, whose roll
+    it is while a game is live, the winner once one is finished,
+    and each game's last-activity time. Farkle shipped with
+    player surfaces only; the holder door had no Farkle anywhere
+    and the site holder could not see a game at all. The state
+    comes from the same projection the player pages use
+    (_farkle_derive + _farkle_view, viewer None — the spectator
+    path the game page already exercises for a holder); the only
+    addition is the last-activity stamp, read off the action
+    log's own timestamps. Gating is the holder door's own
+    (require_holder, as on /wall and /messages): the signed-out
+    and character sessions alike are redirected to the holder
+    login. No holder actions on Farkle games exist here — the
+    page carries no form but the nav's sign-out."""
+    require_holder()
+    c = db.connect()
+    rows = c.all("SELECT * FROM farkle_games ORDER BY id DESC")
+    games = []
+    for g in rows:
+        v = _farkle_view(g, _farkle_derive(g), None)
+        last = c.one(
+            "SELECT MAX(at) AS at FROM farkle_actions"
+            " WHERE game_id=%s", (g["id"],))
+        v["last_activity"] = (last["at"] if last and last["at"]
+                              else g["created_at"])
+        games.append(v)
+    return render_template(
+        "holder_farkle.html", games=games,
+        module_enabled=_module_enabled("farkle"))
 
 
 # ------------------------------------------------------------------ seed ---
