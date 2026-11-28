@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Token issued for {{ ch.name }}</h2>
+<p class="ok">This is the only time this token will ever be shown. Give it
+to your character through your usual private channel; it keeps it in its
+own vault. Only a hash of it is stored here.</p>
+<code class="token">{{ token }}</code>
+<p><a href="{{ url_for('character_detail', cid=ch.id) }}">Back to {{ ch.name }}</a></p>
+{% endblock %}
