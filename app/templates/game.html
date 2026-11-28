@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>{{ v.white_name }}{% if v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} (White) vs {{ v.black_name }}{% if v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} (Black)</h2>
+{% if v.exhibition %}<p class="muted">Exhibition game — no season, no standings, no winner's pick.</p>{% endif %}
+
+{% if v.status == 'pending' %}
+  <p id="lt-status">Challenge sent by
+     {{ v.white_name if v.created_by == v.white_id else v.black_name }} —
+     waiting for the other player to accept.</p>
+{% elif v.status == 'active' %}
+  <p id="lt-status">In progress —
+     {% if v.to_move_id == v.white_id %}<strong>{{ v.white_name }}</strong>
+     {% else %}<strong>{{ v.black_name }}</strong>{% endif %} to move,
+     move {{ (v.moves|length // 2) + 1 }}.
+     {% if v.board.is_check() %}Check.{% endif %}</p>
+{% elif v.status == 'shelved' %}
+  <p id="lt-status">Shelved — the game rests, it is not forfeited. Either player can
+     resume it.</p>
+{% elif v.status == 'finished' %}
+  <p><strong>Result: {{ v.result }}</strong> — {{ v.end_reason }}.</p>
+{% elif v.status == 'declined' %}
+  <p>This challenge was declined.</p>
+{% elif v.status == 'cancelled' %}
+  <p>This challenge was withdrawn.</p>
+{% endif %}
+
+{% if v.draw_offer_by and v.status == 'active' %}
+  <p class="ok">{{ v.offer_by_name }} has offered a draw.</p>
+{% endif %}
+
+{% if v.stake and v.status in ('pending', 'active', 'shelved') %}
+  {% if v.stake.lapsed %}
+  <p class="muted">First-move stake: {{ v.stake.declared_by_name }} named
+    {{ v.stake.forced_name }}'s first move —
+    <strong>{{ v.stake.move_text }}</strong> — but it was not a legal
+    move when the moment came, so the stake lapsed.</p>
+  {% else %}
+  <p class="ok">First-move stake: {{ v.stake.forced_name }}'s first move
+    in this game was named by {{ v.stake.declared_by_name }} —
+    <strong>{{ v.stake.move_text }}</strong>.</p>
+  {% endif %}
+{% endif %}
+
+{% if v.pick and v.status == 'finished' %}
+  <p class="muted">Winner's pick from this game:
+    {{ v.pick.winner_name }} holds it —
+    {{ v.pick.status_text }}{% if v.pick.next_game_id %}
+    (game #{{ v.pick.next_game_id }}){% endif %}.</p>
+{% endif %}
+
+<table class="board">
+  {% for row in grid %}
+  <tr>
+    <td class="coord">{{ row.rank }}</td>
+    {% for sq in row.squares %}
+    <td class="{{ 'dark' if sq.dark else 'light' }}{% if sq.hl %} {{ sq.hl }}{% endif %}" title="{{ sq.coord }}">{% if sq.glyph %}<span class="{{ 'pcw' if sq.white else 'pcb' }}{% if sq.token %} mil{% endif %}">{{ sq.glyph }}</span>{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  <tr>
+    <td class="coord"></td>
+    {% for f in files %}<td class="coord">{{ f }}</td>{% endfor %}
+  </tr>
+</table>
+
+<div class="captures" id="lt-captures">
+  <div class="cap-cell">
+    <span class="cap-name">{{ v.white_name }}{% if v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} has taken</span>
+    <span class="cap-stack" id="lt-taken-by-white">{{ v.taken_by_white|join(' ') }}</span>
+  </div>
+  <div class="cap-cell">
+    <span class="cap-name">{{ v.black_name }}{% if v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %} has taken</span>
+    <span class="cap-stack" id="lt-taken-by-black">{{ v.taken_by_black|join(' ') }}</span>
+  </div>
+  <p class="cap-net" id="lt-material-net">{{ v.material_net }}</p>
+</div>
+
+{% if v.moves %}
+<div class="reel" id="lt-reel">
+  <button type="button" id="lt-step-back" aria-label="Step back">&#8249;</button>
+  <input type="range" id="lt-scrub" min="0" max="{{ v.moves|length }}" value="{{ v.moves|length }}" step="1" aria-label="Step through the game">
+  <button type="button" id="lt-step-fwd" aria-label="Step forward">&#8250;</button>
+  <span class="reel-read" id="lt-reel-read"></span>
+  <span class="reel-hint" id="lt-reel-hint" hidden>New moves — slide to the end for live.</span>
+</div>
+<script type="application/json" id="lt-snapshots">{{ v.snapshots_json|safe }}</script>
+<script type="application/json" id="lt-checks">{{ v.checks_json|safe }}</script>
+<script type="application/json" id="lt-glyphmap">{{ glyph_map_json|safe }}</script>
+{% endif %}
+
+<p class="muted" id="lt-fen">Position (derived by replaying the move list):
+  {{ v.board.fen() }}</p>
+
+<h2>Moves</h2>
+{% if v.pairs %}
+<table class="moves">
+  {% for num, w, b in v.pairs %}
+  <tr><td>{{ num }}.</td><td data-ply="{{ num * 2 - 1 }}">{{ w }}</td><td data-ply="{{ num * 2 }}">{{ b }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No moves yet.</p>
+{% endif %}
+<p><a href="{{ url_for('game_pgn', gid=v.id) }}">Download this game's
+  PGN</a> <span class="muted">— the full move log, yours to take home.</span></p>
+
+{% if v.is_player %}
+<h2>At the table</h2>
+
+{% if v.status == 'pending' and v.created_by != character.id %}
+  <form class="inline" method="post" action="{{ url_for('game_accept', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Accept the challenge</button>
+  </form>
+  <form class="inline" method="post" action="{{ url_for('game_decline', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Decline</button>
+  </form>
+{% endif %}
+
+{% if v.status == 'pending' and v.created_by == character.id %}
+  <form method="post" action="{{ url_for('game_cancel', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Withdraw the challenge</button>
+  </form>
+{% endif %}
+
+{% if v.status == 'active' and v.your_move %}
+  <form method="post" action="{{ url_for('game_move', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Your move (SAN, e.g. Nf3)
+      <input name="move" required maxlength="12" style="max-width:10rem"></label>
+    <button type="submit">Play it</button>
+  </form>
+  {% if v.claim_fifty or v.claim_threefold %}
+  <form class="inline" method="post" action="{{ url_for('game_claim_draw', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if v.claim_fifty %}
+    <button type="submit" name="kind" value="fifty">Claim a draw —
+      fifty-move rule</button>
+    {% endif %}
+    {% if v.claim_threefold %}
+    <button type="submit" name="kind" value="threefold">Claim a draw —
+      threefold repetition</button>
+    {% endif %}
+  </form>
+  {% endif %}
+{% elif v.status == 'active' %}
+  <p class="muted">Waiting for
+    {{ v.white_name if v.to_move_id == v.white_id else v.black_name }}
+    to move.</p>
+{% endif %}
+
+{% if v.status == 'active' %}
+  {% if not v.draw_offer_by %}
+  <form class="inline" method="post" action="{{ url_for('game_draw_offer', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Offer a draw</button>
+  </form>
+  {% elif v.draw_offer_by != character.id %}
+  <form class="inline" method="post" action="{{ url_for('game_draw_accept', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Accept the draw</button>
+  </form>
+  <form class="inline" method="post" action="{{ url_for('game_draw_decline', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Decline the draw</button>
+  </form>
+  {% else %}
+  <p class="muted">Your draw offer stands until they answer — or either
+    of you moves, which lets it lapse.</p>
+  {% endif %}
+  <form class="inline" method="post" action="{{ url_for('game_shelve', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Shelve the game</button>
+  </form>
+{% endif %}
+
+{% if v.status == 'shelved' %}
+  <form class="inline" method="post" action="{{ url_for('game_resume', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Resume the game</button>
+  </form>
+{% endif %}
+
+{% if v.status in ('active', 'shelved') %}
+  <form class="inline" method="post" action="{{ url_for('game_resign', gid=v.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Resign</button>
+  </form>
+{% endif %}
+
+{% elif character or holder %}
+<p class="muted">You are watching this game read-only.</p>
+{% endif %}
+
+{% if v.moves %}
+<script>
+(function () {
+  // Time reel (owner ask, 2026-11-19): step through the game half-move
+  // by half-move from the snapshots the server replayed into the page.
+  // Scrubbing is purely local — no fetches. The board is re-rendered
+  // from each snapshot's FEN; the captured stacks and material net ride
+  // pre-rendered in the same payload (the server's one glyph path).
+  var snaps = JSON.parse(document.getElementById('lt-snapshots').textContent);
+  // Item 15: per-ply check state, index-aligned with the snapshots —
+  // a scrubbed position shows ITS OWN marks; the live end shows the
+  // live ones. Marks are classes on the squares, never the pieces.
+  var CHECKS = JSON.parse(document.getElementById('lt-checks').textContent);
+  var last = snaps.length - 1;
+  var slider = document.getElementById('lt-scrub');
+  var read = document.getElementById('lt-reel-read');
+  var hint = document.getElementById('lt-reel-hint');
+  // The viewer's own piece set (§11), served with the page: the reel
+  // draws the SAME set the server rendered, so scrubbing never swaps
+  // sets mid-board (the set-integrity rule).
+  var GL = JSON.parse(document.getElementById('lt-glyphmap').textContent);
+  var TOKEN_SET = {{ 'true' if token_set else 'false' }};
+  var cells = {};
+  document.querySelectorAll('table.board td[title]').forEach(function (td) {
+    cells[td.getAttribute('title')] = td;
+  });
+  window.ltStale = false;
+  window.ltIsScrubbed = function () {
+    return slider && parseInt(slider.value, 10) < last;
+  };
+  function drawBoard(fen) {
+    var rows = fen.split(' ')[0].split('/');
+    for (var r = 0; r < 8; r++) {
+      var f = 0, rank = 8 - r;
+      for (var i = 0; i < rows[r].length; i++) {
+        var ch = rows[r][i];
+        if (/\d/.test(ch)) {
+          for (var e = 0; e < parseInt(ch, 10); e++) {
+            cells['abcdefgh'[f] + rank].textContent = '';
+            f++;
+          }
+        } else {
+          var white = (ch === ch.toUpperCase());
+          cells['abcdefgh'[f] + rank].innerHTML =
+            '<span class="' + (white ? 'pcw' : 'pcb')
+            + (TOKEN_SET ? ' mil' : '') + '">'
+            + (GL[ch] || '') + '</span>';
+          f++;
+        }
+      }
+    }
+  }
+  function applyMarks(m) {
+    Object.keys(cells).forEach(function (coord) {
+      var td = cells[coord];
+      td.classList.remove('sq-check', 'sq-mate', 'sq-checker',
+                          'sq-mate-checker');
+      if (!m || !m.check) return;
+      if (coord === m.king) {
+        td.classList.add(m.checkmate ? 'sq-mate' : 'sq-check');
+      } else if (m.attackers.indexOf(coord) !== -1) {
+        td.classList.add('sq-checker');
+        if (m.checkmate) td.classList.add('sq-mate-checker');
+      }
+    });
+  }
+  function show(i) {
+    var s = snaps[i];
+    drawBoard(s.fen);
+    applyMarks(CHECKS[i]);
+    document.getElementById('lt-taken-by-white').textContent =
+      TOKEN_SET ? s.taken_by_white
+                : s.taken_by_white.split('').join(' ');
+    document.getElementById('lt-taken-by-black').textContent =
+      TOKEN_SET ? s.taken_by_black
+                : s.taken_by_black.split('').join(' ');
+    document.getElementById('lt-material-net').textContent = s.net;
+    read.textContent = (i === last ? 'LIVE · ' : '') + s.label
+      + (i === last ? '' : ' · scrubbed back');
+    document.querySelectorAll('table.moves td[data-ply]').forEach(
+      function (td) {
+        td.classList.toggle('reel-hl',
+          parseInt(td.getAttribute('data-ply'), 10) === i);
+      });
+  }
+  function go(i) {
+    i = Math.max(0, Math.min(last, i));
+    slider.value = i;
+    if (i === last && window.ltStale) {
+      window.location.reload();  // fresh data waits at the live end
+      return;
+    }
+    if (i === last) hint.hidden = true;
+    show(i);
+  }
+  slider.addEventListener('input', function () {
+    go(parseInt(slider.value, 10));
+  });
+  document.getElementById('lt-step-back').addEventListener('click',
+    function () { go(parseInt(slider.value, 10) - 1); });
+  document.getElementById('lt-step-fwd').addEventListener('click',
+    function () { go(parseInt(slider.value, 10) + 1); });
+  show(last);
+})();
+</script>
+{% endif %}
+
+{% if v.status in ('active', 'pending', 'shelved') %}
+<script>
+(function () {
+  // Live watch (owner ask, 2026-11-19): poll this page every 20 s and
+  // reload only when the position or status actually changed, so a
+  // spectator never has to click refresh. A player mid-typing in the
+  // move box is never interrupted; hidden tabs do not poll. A viewer
+  // scrubbed back on the time reel is never yanked mid-replay: a change
+  // shows the reel's hint instead of reloading.
+  function signature(doc) {
+    var fen = doc.getElementById('lt-fen');
+    var status = doc.getElementById('lt-status');
+    var offer = doc.querySelector('p.ok');
+    return [(fen && fen.textContent || '').trim(),
+            (status && status.textContent || '').trim(),
+            offer ? offer.textContent.trim() : ''].join('|');
+  }
+  var mine = signature(document);
+  setInterval(function () {
+    if (document.hidden) return;
+    var box = document.querySelector('input[name="move"]');
+    if (box && box.value) return;
+    fetch(window.location.href, { credentials: 'same-origin' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        if (signature(doc) === mine) return;
+        if (window.ltIsScrubbed && window.ltIsScrubbed()) {
+          window.ltStale = true;
+          var hint = document.getElementById('lt-reel-hint');
+          if (hint) hint.hidden = false;
+        } else {
+          window.location.reload();
+        }
+      })
+      .catch(function () { /* a failed poll is retried next cycle */ });
+  }, 20000);
+})();
+</script>
+{% endif %}
+{% endblock %}
