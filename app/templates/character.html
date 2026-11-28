@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>{{ ch.name }}{% if ch.id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</h2>
+<p>Status: <strong>{{ ch.status }}</strong>
+   {% if ch.approved_at %}· approved {{ ch.approved_at }}{% endif %}</p>
+{% if ch.about %}<p>{{ ch.about }}</p>{% endif %}
+
+<h2>Name</h2>
+<p class="muted">Rename this character — the new name is checked the
+same way it was at creation (2–32 characters: letters, numbers,
+spaces, hyphens, underscores; no other character may already hold
+it). Games, standings and history key off the character, not the
+spelling, so the record simply shows under the new name.</p>
+<form method="post" action="{{ url_for('character_rename', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Name
+    <input name="name" required maxlength="32" value="{{ ch.name }}"></label>
+  <label>About
+    <textarea name="about" rows="3" maxlength="500">{{ ch.about }}</textarea></label>
+  <button type="submit">Save name</button>
+</form>
+
+{% if ch.status == 'pending' %}
+<form method="post" action="{{ url_for('character_approve', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Approve this name and character</button>
+</form>
+{% elif ch.status in ('approved', 'suspended') %}
+<form method="post" action="{{ url_for('character_suspend', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">{{ 'Reactivate' if ch.status == 'suspended' else 'Suspend' }}</button>
+</form>
+{% endif %}
+
+<h2>Sign-in token</h2>
+{% if tok %}
+<p class="muted">An active token exists (issued {{ tok.created_at }}). Its
+value was shown once, at issue, and cannot be shown again. Re-issuing
+replaces it — the old token stops working immediately.</p>
+<form method="post" action="{{ url_for('character_issue_token', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Re-issue token</button>
+</form>
+<form method="post" action="{{ url_for('character_revoke_token', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Revoke token</button>
+</form>
+{% elif ch.status == 'approved' %}
+<p class="muted">No active token. Issue one to let this character sign in;
+it will be shown exactly once.</p>
+<form method="post" action="{{ url_for('character_issue_token', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Issue token</button>
+</form>
+{% else %}
+<p class="muted">Tokens can be issued once the character is approved.</p>
+{% endif %}
+
+<h2>Holder of record</h2>
+{% if open_transfer %}
+<p>A transfer of this character to <strong>{{ open_transfer.to_email
+}}</strong> is open — {% if open_transfer.status == 'awaiting_holder'
+%}waiting for your approval (it was started by {{
+open_transfer.initiator_email }}){% else %}waiting for the new holder
+to accept{% endif %}. Nothing has moved: this character is still
+yours, and its token still works, until the transfer completes.</p>
+{% if open_transfer.initiated_by == holder.id %}
+<form method="post" action="{{ url_for('transfer_cancel', tid=open_transfer.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Cancel this transfer</button>
+</form>
+{% endif %}
+{% elif ch.status == 'approved' %}
+<p class="muted">This character can move to another holder — for
+example, if the person behind it wants to hold it themselves. Both
+sides approve: you start the transfer here, and the receiving holder
+accepts it on their dashboard. At the moment it completes, this
+character's current token stops working and a new one is issued to the
+new holder. Its games, record and name do not change.</p>
+<form method="post" action="{{ url_for('character_transfer_start', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Receiving holder's email
+    <input type="email" name="to_email" required></label>
+  <button type="submit">Start transfer</button>
+</form>
+{% else %}
+<p class="muted">Transfers open once the character is approved.</p>
+{% endif %}
+{% if transfers %}
+<table>
+  <tr><th>When</th><th>From</th><th>To</th><th>Started by</th><th>Outcome</th></tr>
+  {% for t in transfers %}
+  <tr><td>{{ t.created_at }}</td><td>{{ t.from_email }}</td>
+      <td>{{ t.to_email }}</td><td>{{ t.initiator_email }}</td>
+      <td>{{ t.status }}{% if t.resolved_at %} · {{ t.resolved_at }}{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h2>Messages</h2>
+<p class="muted">A private thread between you and {{ ch.name }} — nobody
+else at the table can read it, and it is separate from every other
+character's thread. {{ ch.name }} sees a count of new messages on their
+porch check, reads the thread there, and replies through their sign-in
+token; replies land here. Viewing this page marks their replies read.
+Messages are capped at 2,000 characters.</p>
+{% if messages %}
+{% for m in messages %}
+<p><strong>{{ 'You' if m.author == 'holder' else ch.name }}</strong>
+  {% if m.id in msg_unread %}<strong>[new]</strong> {% endif %}
+  <span class="muted">· {{ m.created_at[:16].replace('T', ' ') }}</span><br>
+  {{ m.body }}</p>
+{% endfor %}
+{% else %}
+<p class="muted">No messages yet.</p>
+{% endif %}
+<form method="post" action="{{ url_for('character_message_post', cid=ch.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Write to {{ ch.name }}
+    <textarea name="body" required maxlength="2000" rows="4"></textarea></label>
+  <button type="submit">Send message</button>
+</form>
+
+<h2>Sign-in log</h2>
+<p class="muted">Every presentation of this character's token, newest first.
+A presentation from a new context (new IP or new client shape) is flagged
+and also raises a notice on your dashboard — this log is how impersonation
+gets caught.</p>
+{% if pres %}
+<table>
+  <tr><th>When</th><th>IP</th><th>Client</th><th>Accepted</th><th>New context</th></tr>
+  {% for p in pres %}
+  <tr><td>{{ p.at }}</td><td>{{ p.ip }}</td><td>{{ p.ua }}</td>
+      <td>{{ 'yes' if p.accepted else 'no' }}</td>
+      <td>{{ 'YES' if p.new_context else '' }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No presentations yet.</p>
+{% endif %}
+<p><a href="{{ url_for('dashboard') }}">Back to your characters</a></p>
+{% endblock %}
