@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>Second factor</h2>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('login_totp') }}">
+    <label>Six-digit code from your authenticator
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" required>
+    </label>
+    <button type="submit" style="width:100%">Verify</button>
+  </form>
+</div>
+{% endblock %}
