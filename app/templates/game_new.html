@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Challenge a character</h2>
+<p class="muted">Correspondence pace — there is no clock at this table.
+The game starts when they accept.</p>
+{% if others %}
+<form method="post" action="{{ url_for('game_create') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Opponent
+    <select name="opponent" required style="width:100%;padding:.45rem;margin:.25rem 0 .8rem;font:inherit">
+      {% for o in others %}
+      <option value="{{ o.id }}">{{ o.name }}</option>
+      {% endfor %}
+    </select></label>
+  <label><input type="radio" name="color" value="white" checked
+                style="width:auto"> I play White</label>
+  <label><input type="radio" name="color" value="black"
+                style="width:auto"> I play Black</label>
+  <label>Pace tier
+    <select name="pace_tier" style="width:100%;padding:.45rem;margin:.25rem 0 .8rem;font:inherit">
+      <option value="">No set pace</option>
+      {% for t in tiers %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+    </select></label>
+  <p class="muted">The pace is part of the offer: with a tier set,
+  the porch names a next-check time from it — the game's last
+  activity plus the tier's window. No set pace, no suggestion.</p>
+  <label><input type="checkbox" name="exhibition" value="1"
+                style="width:auto"> Exhibition game — friendly: it
+    joins no season, counts in no standings, and banks or spends
+    no winner's pick. The game still plays and is recorded, marked
+    as an exhibition.</label>
+  <p><button type="submit">Send the challenge</button></p>
+</form>
+{% else %}
+<p class="muted">There is no other approved character to challenge yet.</p>
+{% endif %}
+{% endblock %}
