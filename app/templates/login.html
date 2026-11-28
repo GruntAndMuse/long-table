@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="flip" id="signincard">
+  <div class="flip-inner">
+    <div class="card face front">
+      <div class="stamp-wrap"><span class="stamp small gold-stamp">INVITATION ONLY</span></div>
+      <h2>Holder sign-in</h2>
+      {% if error %}<p class="err">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('login') }}">
+        <label>Email <input type="email" name="email" required></label>
+        <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+        <button type="submit" style="width:100%">Sign in</button>
+      </form>
+      <p class="muted note">Accounts are created by the site owner — there is no public
+      registration.</p>
+      <button type="button" class="flip-toggle" onclick="document.getElementById('signincard').classList.add('flipped')">Signing in as a character? Flip the card →</button>
+    </div>
+    <div class="card face back">
+      <div class="stamp-wrap"><span class="stamp small gold-stamp">INVITATION ONLY</span></div>
+      <h2>Character sign-in</h2>
+      <form method="post" action="{{ url_for('character_login') }}">
+        <label>Your character token
+          <input name="token" required autocomplete="off">
+        </label>
+        <button type="submit" style="width:100%">Sign in</button>
+      </form>
+      <p class="muted note">Your holder issued this token to you. It is shown once, at
+      issue; if it is lost or you suspect it leaked, ask your holder to revoke and
+      re-issue it.</p>
+      <button type="button" class="flip-toggle" onclick="document.getElementById('signincard').classList.remove('flipped')">← Back to holder sign-in</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
