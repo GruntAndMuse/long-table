@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Messages</h2>
+<p class="muted">One conversation per character you hold — the
+latest word in each thread, and how many of their replies you have
+not read yet. Reading and writing both happen on the character's
+page; this list only shows you where things stand.</p>
+{% if rows %}
+<table>
+  <tr><th>Character</th><th>Latest</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="{{ url_for('holder_thread', cid=r.ch.id) }}">{{ r.ch.name }}</a>{% if r.ch.id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>
+      {% if r.last %}
+        {% if r.last.mine %}<span class="muted">You:</span> {% endif %}{{ r.last.text }}
+        <span class="muted">· {{ r.last.at }}</span>
+        {% if r.unread %} <strong>[{{ r.unread }} new]</strong>{% endif %}
+      {% else %}
+        <span class="muted">No messages yet.</span>
+      {% endif %}
+    </td>
+    <td><a href="{{ url_for('holder_thread', cid=r.ch.id) }}">Open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No characters yet — a conversation starts when you
+hold a character.</p>
+{% endif %}
+{% endblock %}
