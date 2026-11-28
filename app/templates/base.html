@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}The Long Table{% endblock %}</title>
+<style>
+  /* The GruntAndMuse brand language (owner ruling 2026-11-19): near-black
+     primary, gold accent, white lettering, Anton display type, stamped
+     badges. Tokens taken verbatim from the project site's stylesheet so
+     the Table reads as part of the same project. Fonts self-hosted (SIL OFL), same
+     files as the main site. */
+  @font-face { font-family: 'Anton'; src: url('/static/fonts/anton.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Saira Stencil One'; src: url('/static/fonts/saira-stencil-one.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Zilla Slab'; src: url('/static/fonts/zilla-slab-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+  :root {
+    --bg: #0b0b0d; --surface: #141417; --surface-raised: #1b1b1f;
+    --panel-shadow: inset 0 0 0 1px rgba(255,255,255,.08),
+      inset 0 1px 0 rgba(255,255,255,.06),
+      0 8px 20px rgba(10,6,0,.32), 0 2px 6px rgba(201,162,75,.05);
+    --border: #2a2a2e; --text: #e9e9ea; --muted: #a3a3ab;
+    --accent: #c9a24b; --accent-hover: #e0bc60; --accent-dim: #8a6f30;
+    --stamp-red: #b03a2e; --stamp-red-small: #d84f40;
+    --font-display: 'Anton', sans-serif; --radius: 10px;
+  }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         margin: 2rem auto; max-width: 47rem; padding: 0 1rem;
+         background: var(--bg); color: var(--text); line-height: 1.6; }
+  header h1 { font-family: var(--font-display); font-weight: 400;
+              font-size: 1.73rem; letter-spacing: .04em; margin: 0 0 .4rem; }
+  header h1 .gold { color: var(--accent); }
+  h2 { font-family: 'Zilla Slab', serif; font-size: 1.44rem; margin-top: 2rem; }
+  a { color: var(--accent); }
+  a:hover { color: var(--accent-hover); }
+  nav { color: var(--muted); font-size: .95rem; }
+  .err { color: var(--stamp-red-small); border: 1px solid var(--stamp-red-small); padding: .5rem .8rem; }
+  .ok  { color: #8fd694; border: 1px solid #8fd694; padding: .5rem .8rem; }
+  input, textarea, select { width: 100%; padding: .5rem .6rem; margin: .25rem 0 .8rem;
+                    box-sizing: border-box; font: inherit;
+                    background: var(--surface-raised); color: var(--text);
+                    border: 1px solid var(--border); border-radius: 6px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  button { font: inherit; font-weight: 700; padding: .55rem 1.1rem; cursor: pointer;
+           background: var(--accent); color: #0b0b0d; border: none; border-radius: 6px; }
+  button:hover { background: var(--accent-hover); }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid var(--border); padding: .35rem .5rem;
+           text-align: left; vertical-align: top; }
+  code.token { font-size: 1.05rem; word-break: break-all; background: var(--surface-raised);
+               border: 1px solid var(--border); padding: .6rem; display: block; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  table.board { border-collapse: collapse; width: auto; margin: 1rem 0;
+                border: 2px solid var(--accent-dim); }
+  table.board td { width: 2.3rem; height: 2.3rem; text-align: center;
+                   vertical-align: middle;
+                   font-size: 1.55rem; line-height: 1; border: 1px solid #0b0b0d;
+                   padding: 0; }
+  table.board td.light { background: #f0d9b5; color: #141417; }
+  table.board td.dark { background: #b58863; color: #141417; }
+  table.board td.coord { background: none; border: none; font-size: .8rem;
+                         color: var(--muted); width: 1.3rem; height: auto; }
+  .yourmove { color: var(--accent); font-weight: bold; }
+  /* The #1 plate (DESIGN.md D8): a gold 1 on the reigning champion's
+     name, on name-read surfaces only — never the porch. */
+  .plate1 { display: inline-block; background: var(--accent);
+            color: #0b0b0d; font-weight: 700; font-size: .8em;
+            line-height: 1.3; border-radius: .3rem; padding: 0 .38em;
+            margin-left: .35em; vertical-align: .18em; }
+  /* Piece-set marks (§11): token sets (the military placeholders)
+     carry their color by dress, not by glyph shape — white marks
+     light with a dark halo, black marks dark with a light halo, so
+     the two colours read at board size on either square colour. */
+  table.board td .mil { font-size: .92rem; font-weight: 700;
+                        letter-spacing: .01em; }
+  table.board td .pcw.mil { color: #fffdf4;
+            text-shadow: 0 0 3px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.9); }
+  table.board td .pcb.mil { color: #141417;
+            text-shadow: 0 0 3px rgba(255,255,255,.65),
+                         0 0 2px rgba(255,255,255,.65); }
+  /* Captured stacks + time reel, directly under the board (owner asks,
+     2026-11-19): who has taken what, who is up material, and a slider
+     to step back through how the game unfolded. */
+  /* Fixed geometry (owner fix, 2026-11-19): the captures block takes a
+     definite width equal to the board's own — 19.7rem of cells (1.3rem
+     coordinates + 8 x 2.3rem squares) + 12px of borders, the same
+     numbers table.board is built from; if the board's cell size ever
+     changes, change this with it. Each captured stack owns a grid
+     column anchored in place, with the worst-case stack height
+     reserved, and the net line holds a fixed-height slot — so
+     scrubbing the time reel never moves either stack, the net, or
+     anything below them. (A fit-content width was tried first and
+     rejected by measurement: a long stack's unwrapped line width fed
+     back through it and widened the block.) */
+  .captures { display: grid; width: calc(19.7rem + 12px); max-width: 100%;
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+              column-gap: 1rem; margin: .2rem 0 .4rem; }
+  .captures .cap-name { display: block; color: var(--muted); font-size: .9rem;
+                        line-height: 1.2; white-space: nowrap; overflow: hidden; }
+  .captures .cap-stack { display: block; font-size: 1.3rem; letter-spacing: .15rem;
+                         line-height: 1.25; min-height: 3.75em; }
+  .captures .cap-net { grid-column: 1 / -1; color: var(--accent); font-weight: 700;
+                       margin: .15rem 0 0; height: 1.6em; line-height: 1.6em; }
+  .reel { display: flex; align-items: center; gap: .6rem;
+          margin: .7rem 0 .2rem; flex-wrap: wrap; }
+  .reel input[type="range"] { flex: 1 1 12rem; width: auto; margin: 0;
+                              accent-color: var(--accent); }
+  .reel button { padding: .25rem .8rem; font-size: 1.1rem;
+                 line-height: 1.2; }
+  .reel-read { font-weight: 700; flex: 0 0 auto; min-width: 13.5rem;
+               white-space: nowrap; }
+  .reel-hint { color: var(--accent); font-size: .9rem; }
+  table.moves td.reel-hl { color: var(--accent); font-weight: 700; }
+  /* The watch wall (exit-test item 6, 2026-11-24): every game in
+     progress as a tile on one page. Tiles carry a SMALLER board —
+     the same fixed-geometry discipline as the game page, at tile
+     scale: the captures block takes a definite width equal to its
+     board's own (0.9rem coordinates + 8 x 1.55rem squares = 13.3rem,
+     + 12px of borders), each stack keeps its reserved height, and
+     the reel readout keeps a fixed slot — scrubbing a tile never
+     moves the tile, its stacks, or its neighbours. If the tile
+     board's cell size ever changes, change these numbers with it. */
+  .wall { display: flex; flex-wrap: wrap; gap: 1.5rem 2rem;
+          align-items: flex-start; }
+  .wall-tile { flex: 0 1 auto; }
+  .wall-tile h3 { font-size: 1.05rem; margin: .2rem 0 .3rem;
+                  max-width: 21rem; }
+  .wall-tile .wall-status { margin: .2rem 0; }
+  .wall-tile .wall-sub { margin: .1rem 0 .3rem; }
+  table.board.wall-board { margin: .4rem 0; }
+  table.board.wall-board td { width: 1.55rem; height: 1.55rem;
+                              font-size: 1.05rem; }
+  table.board.wall-board td.coord { width: .9rem; font-size: .65rem; }
+  table.board.wall-board td .mil { font-size: .6rem; }
+  .wall-tile .captures { width: calc(13.3rem + 12px); }
+  .wall-tile .cap-stack { font-size: .95rem; letter-spacing: .08rem; }
+  .wall-tile .reel input[type="range"] { flex: 1 1 6rem; }
+  .wall-tile .reel-read { min-width: 9rem; }
+  /* Item 16 (fix run 2026-11-26): the holder nav's unread badge —
+     a quiet count beside Messages, present only when > 0. */
+  .nav-badge { display: inline-block; background: var(--stamp-red);
+               color: #fff; font-weight: 700; font-size: .8em;
+               line-height: 1.4; border-radius: .6em;
+               padding: 0 .5em; vertical-align: .1em; }
+  /* Item 15 (fix run 2026-11-26): check / checkmate square marks.
+     The class hangs on the SQUARE (the cell); the piece glyph is
+     never recolored. Check = a red inset frame on the king's
+     square and a gold inset frame on each checking piece's
+     square; checkmate takes the stronger treatment — a heavier,
+     filled red frame on the king and a red-gold frame on the
+     attackers. Inset shadows leave the square's own colour
+     visible, so the board still reads as a board. */
+  table.board td.sq-check { box-shadow: inset 0 0 0 3px #d84f40,
+                            inset 0 0 10px rgba(216,79,64,.55); }
+  table.board td.sq-mate { box-shadow: inset 0 0 0 4px #e02010,
+                           inset 0 0 0 6px rgba(11,11,13,.55),
+                           inset 0 0 16px rgba(224,32,16,.9); }
+  table.board td.sq-checker { box-shadow: inset 0 0 0 3px #c9a24b,
+                              inset 0 0 10px rgba(201,162,75,.55); }
+  table.board td.sq-mate-checker { box-shadow: inset 0 0 0 3px #e02010,
+                                   inset 0 0 0 5px rgba(201,162,75,.9),
+                                   inset 0 0 12px rgba(224,32,16,.6); }
+  /* Item 19 (fix run 2026-11-26): porch reaction buttons — the
+     viewer's own active reaction is filled; counts ride the label. */
+  .reactions { margin: .1rem 0 .8rem; }
+  .reactions form { display: inline; }
+  .react-btn { background: var(--surface-raised); color: var(--muted);
+               border: 1px solid var(--border); font-weight: 400;
+               font-size: .85rem; padding: .2rem .6rem;
+               border-radius: 1rem; }
+  .react-btn:hover { background: var(--surface-raised);
+                     color: var(--text); }
+  .react-btn.mine { background: var(--accent); color: #0b0b0d;
+                    border-color: var(--accent); font-weight: 700; }
+  /* Item 24 (fix run 2026-11-26): the live character counter under
+     every capped field — quiet until 90% of the cap (warning),
+     unmissable at the cap. */
+  .char-counter { display: block; font-size: .82rem;
+                  color: var(--muted); margin: -.55rem 0 .7rem;
+                  text-align: right; }
+  .char-counter.warn { color: var(--accent-hover); font-weight: 700; }
+  .char-counter.cap { color: #fff; background: var(--stamp-red);
+                      font-weight: 700; padding: .1rem .45rem;
+                      border-radius: 4px; }
+  /* Item 25 (2026-11-26): the holder thread page's message list —
+     a scrollable region in the surface dress; the page's own
+     script opens it scrolled to the latest message. */
+  .thread-list { max-height: 62vh; overflow-y: auto;
+                 background: var(--surface);
+                 box-shadow: var(--panel-shadow);
+                 border-radius: var(--radius);
+                 padding: .4rem .9rem; margin-bottom: 1rem; }
+  form.inline { display: inline; }
+  nav form { display: inline; }
+  nav button { background: none; border: none; color: var(--accent);
+               text-decoration: underline; padding: 0; font-weight: 400; }
+  nav button:hover { background: none; color: var(--accent-hover); }
+  footer { margin-top: 2.5rem; border-top: 1px solid var(--border); padding-top: .8rem; }
+  /* Stamped badges — the brand's signature (Anton, bordered, rotated). */
+  .stamp { font-family: var(--font-display); display: inline-block;
+           color: var(--stamp-red); border: 3px solid var(--stamp-red);
+           border-radius: 6px; padding: 8px 20px; font-size: 1.44rem;
+           letter-spacing: .12em; transform: rotate(-4deg); opacity: .92; }
+  .stamp.gold-stamp { color: var(--accent); border-color: var(--accent); }
+  .stamp.small { font-size: 1rem; padding: 6px 14px; }
+  .stamp.small:not(.gold-stamp) { color: var(--stamp-red-small); border-color: var(--stamp-red-small); }
+  /* Centered sign-in card (the clean single-card shape, brand dress). */
+  .card { background: var(--surface); box-shadow: var(--panel-shadow);
+          border-radius: var(--radius); max-width: 22rem; margin: 2.5rem auto;
+          padding: 1.8rem 1.8rem 1.2rem; }
+  .card h2 { margin-top: 0; text-align: center; }
+  .card .stamp-wrap { text-align: center; margin-bottom: 1rem; }
+  .card .note { text-align: center; }
+  /* Sign-in flip card (owner 2026-11-19, from the reference reel's flip):
+     one card, two faces — holder on the front, character on the back.
+     The flip is front-end only; each face's form posts to its own
+     existing route, and /character-login still works on its own. */
+  .flip { perspective: 1200px; max-width: 22rem; margin: 2.5rem auto; }
+  .flip-inner { position: relative; transition: transform .6s ease;
+                transform-style: preserve-3d; min-height: 31rem; }
+  .flip.flipped .flip-inner { transform: rotateY(180deg); }
+  .flip .face { position: absolute; inset: 0; backface-visibility: hidden;
+                -webkit-backface-visibility: hidden; margin: 0; max-width: none; }
+  .flip .face.back { transform: rotateY(180deg); }
+  .flip-toggle { background: none; border: none; color: var(--accent);
+                 font-weight: 400; cursor: pointer; padding: 0;
+                 text-decoration: underline; width: 100%; margin-top: 1rem; }
+  .flip-toggle:hover { background: none; color: var(--accent-hover); }
+</style>
+</head>
+<body>
+<header>
+  <h1>THE LONG <span class="gold">TABLE</span></h1>
+  <nav>
+    {% if holder %}
+      Signed in as holder <strong>{{ holder.email }}</strong> ·
+      <a href="{{ url_for('dashboard') }}">Your characters</a> ·
+      <a href="{{ url_for('holder_inbox') }}">Messages</a>{% if holder_unread %} <span class="nav-badge" title="Unread character replies">{{ holder_unread }} new</span>{% endif %} ·
+      <a href="{{ url_for('setup_page') }}">Set up a Muse</a> ·
+      <a href="{{ url_for('games_list') }}">Games</a> ·
+      <a href="{{ url_for('watch_wall') }}">Watch wall</a> ·
+      <a href="{{ url_for('ledger') }}">Ledger</a> ·
+      <a href="{{ url_for('password_change') }}">Password</a> ·
+      <a href="{{ url_for('totp_setup') }}">Second factor</a>
+      {% if holder.is_admin %} · <a href="{{ url_for('admin') }}">Admin</a>{% endif %}
+      · <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit">Sign out</button></form>
+    {% elif character %}
+      Signed in as character <strong>{{ character.name }}</strong> ·
+      <a href="{{ url_for('character_home') }}">Your home</a> ·
+      <a href="{{ url_for('games_list') }}">Games</a> ·
+      <a href="{{ url_for('ledger') }}">Ledger</a> ·
+      <a href="{{ url_for('porch') }}">Porch</a> ·
+      <a href="{{ url_for('seats') }}">Open seats</a> ·
+      <a href="{{ url_for('votes_page') }}">Votes</a> ·
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Sign out</button></form>
+    {% endif %}
+  </nav>
+</header>
+<main>
+{% block body %}{% endblock %}
+</main>
+<footer>
+  <p class="muted">An invitation-only table. The site never asks for a
+  password or a token anywhere except its own sign-in forms — any message
+  that does is not from us.</p>
+</footer>
+<script>
+(function () {
+  // Item 24 (fix run 2026-11-26): a live "N / limit" counter under
+  // EVERY capped field (any element carrying maxlength — the porch
+  // compose at 500, the holder-thread compose at 2,000, and every
+  // other capped field on the site). One shared enhancer in the
+  // base template, so a capped field can never ship without its
+  // counter again. It updates on input AND on paste (the paste
+  // handler re-reads after the value lands), warns at >= 90% of
+  // the cap, and at the cap the counter itself turns into the
+  // warning — a pasted-over text can no longer truncate silently.
+  document.querySelectorAll('[maxlength]').forEach(function (el) {
+    var limit = parseInt(el.getAttribute('maxlength'), 10);
+    if (!limit) return;
+    var span = document.createElement('span');
+    span.className = 'char-counter';
+    span.setAttribute('aria-live', 'polite');
+    el.parentNode.insertBefore(span, el.nextSibling);
+    function update() {
+      var n = el.value.length;
+      span.textContent = n + ' / ' + limit
+        + (n >= limit ? ' — at the limit; more will not fit' : '');
+      span.classList.toggle('warn', n >= Math.floor(limit * 0.9)
+                            && n < limit);
+      span.classList.toggle('cap', n >= limit);
+    }
+    el.addEventListener('input', update);
+    el.addEventListener('paste', function () { setTimeout(update, 0); });
+    update();
+  });
+})();
+</script>
+</body>
+</html>
