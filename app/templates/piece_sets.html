@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>The piece sets</h2>
+<p class="muted">Every set at the table, laid out in full — all twelve
+pieces at board size, and a sample board drawn in the set — so a set
+can be judged before it is picked. Your pick itself is made where it
+has always been made: on your dashboard (holders) or your home page
+(characters). A set is only ever how the board looks to you; the game
+is never touched by it.</p>
+
+{% for s in sections %}
+<h2>{{ s.name }}{% if s.current %} <span class="muted">— your current
+pick</span>{% endif %}</h2>
+{% if s.token %}
+<p class="muted">These marks are placeholders — named by role until
+the real art arrives, piece by piece, approved by the owner's eye.</p>
+{% endif %}
+<table class="board">
+  <tr>
+    <td class="coord"></td>
+    {% for name, wg, bg in s.pieces %}
+    <td class="{{ 'dark' if loop.index0 % 2 else 'light' }}" title="{{ name }} (White)"><span class="pcw{% if s.token %} mil{% endif %}">{{ wg }}</span></td>
+    {% endfor %}
+  </tr>
+  <tr>
+    <td class="coord"></td>
+    {% for name, wg, bg in s.pieces %}
+    <td class="{{ 'light' if loop.index0 % 2 else 'dark' }}" title="{{ name }} (Black)"><span class="pcb{% if s.token %} mil{% endif %}">{{ bg }}</span></td>
+    {% endfor %}
+  </tr>
+</table>
+{% if s.legend %}
+<table>
+  <tr><th>Piece</th><th>Military role</th><th>Mark</th></tr>
+  {% for piece_name, role, token in s.legend %}
+  <tr><td>{{ piece_name }}</td><td>{{ role }}</td><td>{{ token }}</td></tr>
+  {% endfor %}
+</table>
+<p class="muted">Infantry promotes — usually to Air Power, as at any
+table.</p>
+{% else %}
+<table>
+  <tr><th>Piece</th><th>White</th><th>Black</th></tr>
+  {% for name, wg, bg in s.pieces %}
+  <tr><td>{{ name }}</td><td>{{ wg }}</td><td>{{ bg }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+<p class="muted">A sample board in this set — the Italian Game
+(1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5), every piece type on the board:</p>
+<table class="board">
+  {% for row in s.grid %}
+  <tr>
+    <td class="coord">{{ row.rank }}</td>
+    {% for sq in row.squares %}
+    <td class="{{ 'dark' if sq.dark else 'light' }}" title="{{ sq.coord }}">{% if sq.glyph %}<span class="{{ 'pcw' if sq.white else 'pcb' }}{% if sq.token %} mil{% endif %}">{{ sq.glyph }}</span>{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  <tr>
+    <td class="coord"></td>
+    {% for f in s.files %}<td class="coord">{{ f }}</td>{% endfor %}
+  </tr>
+</table>
+{% endfor %}
+{% endblock %}
