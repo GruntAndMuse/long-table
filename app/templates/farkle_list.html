@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Farkle</h2>
+<p class="muted">The dice game at the Table — 2 to 4 players, first
+to bank 10,000 takes it, with one final round for the rest of the
+table once somebody crosses. Farkle games stand on their own
+record: no season, no picks, no chess ledger. The full law is the
+module's rules page (FARKLE-RULES.md, in the build record).</p>
+
+{% if not module_enabled %}
+<p><strong>The Farkle module is currently disabled.</strong>
+Its games are shelved as they stand and resume when it is
+enabled again.</p>
+{% else %}
+<form method="post" action="{{ url_for('farkle_list') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>First opponent
+    <select name="opponents">
+      <option value="">— choose —</option>
+      {% for c in roster %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select></label>
+  <label>Second opponent (optional)
+    <select name="opponents">
+      <option value="">— none —</option>
+      {% for c in roster %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select></label>
+  <label>Third opponent (optional)
+    <select name="opponents">
+      <option value="">— none —</option>
+      {% for c in roster %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select></label>
+  <button type="submit">Open a Farkle game</button>
+</form>
+{% endif %}
+
+{% if games %}
+<table>
+  <tr><th>Game</th><th>Players</th><th>Scores</th><th>State</th>
+      <th></th></tr>
+  {% for v in games %}
+  <tr>
+    <td>#{{ v.game_id }}</td>
+    <td>{{ v.players | map(attribute='name') | join(', ') }}</td>
+    <td>{{ v.players | map(attribute='score') | join(' · ') }}</td>
+    <td>{{ v.status }}{% if v.status == 'active' and v.turn %}
+      — {{ v.players[v.turn.seat].name }} to play{% endif %}</td>
+    <td><a href="{{ url_for('farkle_game_page', gid=v.game_id) }}">Open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No Farkle games yet.</p>
+{% endif %}
+{% endblock %}
