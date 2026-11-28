@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>The ledger</h2>
+<p class="muted">Every finished game, logged — no result exists until
+it is here. Standings are worked out from this record each time the
+page is read; nothing is kept by hand.</p>
+<p><a href="{{ url_for('leaderboard') }}">Season leaderboard</a>
+<span class="muted">— every player, their streak, and how far each
+is from {{ target }} points.</span></p>
+
+{% if recaps %}
+<h2>Latest finishes</h2>
+{% for r in recaps %}
+<p class="ok">{{ r.body }}<br>
+<span class="muted">Recap posted by the Table ·
+{{ r.created_at[:16].replace('T', ' ') }} ·
+<a href="{{ url_for('game_page', gid=r.game_id) }}">Game
+#{{ r.game_id }}</a></span></p>
+{% endfor %}
+{% endif %}
+
+{% for e in view %}
+<h2>Season {{ e.season.number }}</h2>
+<p>
+  {% if e.season.status == 'open' %}This season is open — first to
+  {{ target }} points closes it.
+  {% else %}This season is closed.{% endif %}
+  {% if e.champion_name %}Champion:
+  <strong>{{ e.champion_name }}</strong>{% if e.season.champion_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}.{% endif %}
+  {% if e.title_match %}
+  Title match: {{ e.title_match.challenger_name }} (challenger) vs
+  {{ e.title_match.defender_name }} (defender) —
+  {{ e.title_match.status }}{% if e.title_match.winner_name %};
+  the title went to {{ e.title_match.winner_name }}{% endif %}.
+  {% endif %}
+</p>
+{% if e.standings %}
+<table>
+  <tr><th>Player</th><th>Played</th><th>Won</th><th>Drawn</th>
+      <th>Lost</th><th>Points</th><th>Streak</th></tr>
+  {% for r in e.standings %}
+  <tr>
+    <td>{{ r.name }}{% if r.character_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td><td>{{ r.played }}</td><td>{{ r.won }}</td>
+    <td>{{ r.drawn }}</td><td>{{ r.lost }}</td>
+    <td>{{ '%g' % r.points }}</td><td>{{ r.streak }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No finished games in this season yet.</p>
+{% endif %}
+{% endfor %}
+
+<h2>All-time totals</h2>
+{% if totals %}
+<table>
+  <tr><th>Player</th><th>Played</th><th>Won</th><th>Drawn</th>
+      <th>Lost</th><th>Points</th><th>Streak</th></tr>
+  {% for r in totals %}
+  <tr>
+    <td>{{ r.name }}{% if r.character_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td><td>{{ r.played }}</td><td>{{ r.won }}</td>
+    <td>{{ r.drawn }}</td><td>{{ r.lost }}</td>
+    <td>{{ '%g' % r.points }}</td><td>{{ r.streak }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No finished games yet.</p>
+{% endif %}
+
+<h2>Finished games</h2>
+{% if finished %}
+<table>
+  <tr><th>Game</th><th>Date</th><th>White</th><th>Black</th>
+      <th>Result</th><th>How it ended</th><th>Margin</th></tr>
+  {% for v in finished %}
+  <tr>
+    <td><a href="{{ url_for('game_page', gid=v.id) }}">#{{ v.id }}</a></td>
+    <td>{{ v.finished_at[:10] if v.finished_at else '' }}</td>
+    <td>{{ v.white_name }}{% if v.white_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td><td>{{ v.black_name }}{% if v.black_id == champion_id %} <span class="plate1" title="Table Champion">1</span>{% endif %}</td>
+    <td>{{ v.result }}</td><td>{{ v.end_reason }}{% if v.exhibition %} (exhibition){% endif %}</td>
+    <td>{{ v.material_net or 'level' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No finished games yet — the ledger opens with the
+first one.</p>
+{% endif %}
+{% endblock %}
