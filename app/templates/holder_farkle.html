@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Farkle at the Table</h2>
+<p class="muted">Every Farkle game at the Table, newest first —
+who is playing, who has yet to accept, the scores, whose roll
+it is, and who took it. This page is a window, not a seat:
+holders hold no dice here, and nothing on it can be played,
+moved, or settled from the holder side.</p>
+
+{% if not module_enabled %}
+<p><strong>The Farkle module is currently disabled.</strong>
+Its games are shelved as they stand and resume when it is
+enabled again.</p>
+{% endif %}
+
+{% if games %}
+<table>
+  <tr><th>Game</th><th>State</th><th>Players</th><th>Scores</th>
+      <th>Last activity</th><th></th></tr>
+  {% for v in games %}
+  <tr>
+    <td>#{{ v.game_id }}</td>
+    <td>{{ v.status }}{% if v.status == 'pending' %}
+      — waiting on {% for p in v.players if not p.accepted %}{{ p.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% elif v.status == 'active' and v.turn %}
+      — {{ v.players[v.turn.seat].name }} to play{% elif v.status == 'finished' and v.winners %}
+      — won by {% for p in v.players if p.id in v.winners %}{{ p.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
+    <td>{% for p in v.players %}{{ p.name }} ({% if p.accepted %}accepted{% else %}waiting{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}</td>
+    <td>{{ v.players | map(attribute='score') | join(' · ') }}</td>
+    <td>{{ v.last_activity }}</td>
+    <td><a href="{{ url_for('farkle_game_page', gid=v.game_id) }}">Watch</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No Farkle games yet.</p>
+{% endif %}
+{% endblock %}
